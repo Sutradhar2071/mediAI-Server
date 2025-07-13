@@ -30,6 +30,23 @@ async function startServer() {
     res.send(users);
   });
 
+  // ✅ GET: All Available Camps
+  app.get("/api/camps", async (req, res) => {
+    try {
+      const camps = await campsCollection.find().toArray();
+      res.send(camps);
+    } catch (error) {
+      res
+        .status(500)
+        .send({ error: "Failed to fetch camps", message: error.message });
+    }
+  });
+
+  // ... rest of your existing routes & listen
+  app.listen(port, () => {
+    console.log(`🚀 Server listening on port ${port}`);
+  });
+
   // ✅ POST: Add a New Camp
   app.post("/api/camps", async (req, res) => {
     try {
@@ -44,7 +61,7 @@ async function startServer() {
         "location",
         "healthcareProfessional",
         "description",
-        "organizerEmail"
+        "organizerEmail",
       ];
 
       const isValid = requiredFields.every((field) => camp[field]);
@@ -58,7 +75,9 @@ async function startServer() {
       const result = await campsCollection.insertOne(camp);
       res.status(201).send(result);
     } catch (error) {
-      res.status(500).send({ error: "Internal server error", message: error.message });
+      res
+        .status(500)
+        .send({ error: "Internal server error", message: error.message });
     }
   });
 
