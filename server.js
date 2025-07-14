@@ -26,6 +26,41 @@ async function startServer() {
   const usersCollection = db.collection("users");
   const campsCollection = db.collection("camps"); // ✅ new collection
 
+  // ১. Feedback Collection
+  const feedbackCollection = db.collection("feedbacks");
+
+  // POST feedback
+  app.post("/api/feedbacks", async (req, res) => {
+    const feedback = req.body;
+    console.log("📥 Incoming feedback:", feedback); 
+
+    // Validate required fields
+    if (!feedback.campId || !feedback.participantId || !feedback.rating) {
+      return res.status(400).send({ message: "Missing required fields" });
+    }
+
+    feedback.date = new Date();
+
+    try {
+      const result = await feedbackCollection.insertOne(feedback);
+      res.status(201).send(result);
+    } catch (error) {
+      res.status(500).send({ message: "Failed to save feedback" });
+    }
+  });
+
+  // GET feedbacks by campId
+  app.get("/api/camps/:id/feedbacks", async (req, res) => {
+    const campId = req.params.id;
+
+    try {
+      const feedbacks = await feedbackCollection.find({ campId }).toArray();
+      res.send(feedbacks);
+    } catch (error) {
+      res.status(500).send({ message: "Failed to fetch feedbacks" });
+    }
+  });
+
   // ✅ POST: Register Participant
   app.post("/api/participants", async (req, res) => {
     try {
