@@ -26,6 +26,66 @@ async function startServer() {
   const usersCollection = db.collection("users");
   const campsCollection = db.collection("camps"); // ✅ new collection
 
+  // ✅ POST: Register Participant
+  app.post("/api/participants", async (req, res) => {
+    try {
+      const participant = req.body;
+
+      // Validate essential fields
+      const required = [
+        "campId",
+        "campName",
+        "campFees",
+        "location",
+        "doctor",
+        "participantName",
+        "participantEmail",
+        "age",
+        "phone",
+        "gender",
+        "emergencyContact",
+      ];
+
+      const isValid = required.every((field) => participant[field]);
+      if (!isValid) {
+        return res.status(400).send({ error: "All fields are required." });
+      }
+
+      // Insert participant to DB
+      const participantsCollection = db.collection("participants");
+      const result = await participantsCollection.insertOne({
+        ...participant,
+        joinDate: new Date(),
+      });
+
+      res.status(201).send(result);
+    } catch (error) {
+      console.error("Error saving participant:", error);
+      res.status(500).send({ message: "Failed to register participant" });
+    }
+  });
+
+  // ✅ PATCH: Increase participant count by 1
+  app.patch("/api/camps/:id/increase-count", async (req, res) => {
+    const campId = req.params.id;
+
+    try {
+      const result = await campsCollection.updateOne(
+        { _id: new ObjectId(campId) },
+        { $inc: { participantCount: 1 } }
+      );
+
+      if (result.modifiedCount === 0) {
+        return res.status(404).send({ message: "Camp not found" });
+      }
+
+      res.send({ message: "Participant count increased" });
+    } catch (error) {
+      console.error("Failed to update participant count:", error);
+      res.status(500).send({ message: "Internal server error" });
+    }
+  });
+
   // ✅ GET all users (example)
   app.get("/api/users", async (req, res) => {
     const users = await usersCollection.find().toArray();
