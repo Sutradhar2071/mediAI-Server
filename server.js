@@ -29,10 +29,25 @@ async function startServer() {
   // ১. Feedback Collection
   const feedbackCollection = db.collection("feedbacks");
 
+  // GET top 6 popular camps by participantCount
+  app.get("/api/camps/popular", async (req, res) => {
+    try {
+      const popularCamps = await campsCollection
+        .find()
+        .sort({ participantCount: -1 }) // descending order by participantCount
+        .limit(6)
+        .toArray();
+      res.send(popularCamps);
+    } catch (error) {
+      console.error(error);
+      res.status(500).send({ message: "Failed to fetch popular camps" });
+    }
+  });
+
   // POST feedback
   app.post("/api/feedbacks", async (req, res) => {
     const feedback = req.body;
-    console.log("📥 Incoming feedback:", feedback); 
+    console.log("📥 Incoming feedback:", feedback);
 
     // Validate required fields
     if (!feedback.campId || !feedback.participantId || !feedback.rating) {
