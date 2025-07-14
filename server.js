@@ -5,6 +5,8 @@ require("dotenv").config();
 
 const { connectDB, client } = require("./db");
 
+const { ObjectId } = require("mongodb");
+
 const app = express();
 const port = process.env.PORT || 5000;
 
@@ -39,6 +41,21 @@ async function startServer() {
       res
         .status(500)
         .send({ error: "Failed to fetch camps", message: error.message });
+    }
+  });
+
+  // GET Single Camp by ID
+  app.get("/api/camps/:id", async (req, res) => {
+    const id = req.params.id;
+    try {
+      const camp = await campsCollection.findOne({ _id: new ObjectId(id) });
+      if (!camp) {
+        return res.status(404).send({ message: "Camp not found" });
+      }
+      res.send(camp);
+    } catch (error) {
+      console.error("Failed to fetch camp:", error);
+      res.status(500).send({ message: "Server error" });
     }
   });
 
