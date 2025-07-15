@@ -142,6 +142,18 @@ async function startServer() {
   //     res.send(users);
   //   });
 
+  // ✅ GET: All Users
+  app.get("/api/users", async (req, res) => {
+    try {
+      const users = await usersCollection.find().toArray();
+      res.send(users);
+    } catch (error) {
+      res
+        .status(500)
+        .send({ error: "Failed to fetch users", message: error.message });
+    }
+  });
+
   app.post("/api/users", async (req, res) => {
     const user = req.body;
 
@@ -156,6 +168,46 @@ async function startServer() {
 
     const result = await usersCollection.insertOne(user);
     res.send(result);
+  });
+
+  // ✅ GET user role by email
+  app.get("/api/users/role/:email", async (req, res) => {
+    const email = req.params.email;
+
+    try {
+      const user = await usersCollection.findOne({ email });
+
+      if (!user) {
+        return res.status(404).send({ role: null, message: "User not found" });
+      }
+
+      res.send({ role: user.role || "participant" }); // Default fallback if role is missing
+    } catch (error) {
+      console.error("Error fetching user role:", error);
+      res.status(500).send({ role: null, message: "Server error" });
+    }
+  });
+
+  // PATCH: Update user role
+  app.patch("/api/users/role/:email", async (req, res) => {
+    const email = req.params.email;
+    const { role } = req.body;
+
+    try {
+      const result = await usersCollection.updateOne(
+        { email },
+        { $set: { role } }
+      );
+
+      if (result.modifiedCount === 0) {
+        return res.status(404).send({ message: "User not found or role same" });
+      }
+
+      res.send({ message: "User role updated successfully" });
+    } catch (error) {
+      console.error("Role update failed:", error);
+      res.status(500).send({ message: "Internal server error" });
+    }
   });
 
   // ✅ GET: All Available Camps
