@@ -136,10 +136,26 @@ async function startServer() {
     }
   });
 
-  // ✅ GET all users (example)
-  app.get("/api/users", async (req, res) => {
-    const users = await usersCollection.find().toArray();
-    res.send(users);
+  //   // ✅ GET all users (example)
+  //   app.get("/api/users", async (req, res) => {
+  //     const users = await usersCollection.find().toArray();
+  //     res.send(users);
+  //   });
+
+  app.post("/api/users", async (req, res) => {
+    const user = req.body;
+
+    const existingUser = await usersCollection.findOne({ email: user.email });
+    if (existingUser) {
+      return res.send({ message: "User already exists" });
+    }
+
+    if (!user.role) {
+      user.role = "participant"; // default role
+    }
+
+    const result = await usersCollection.insertOne(user);
+    res.send(result);
   });
 
   // ✅ GET: All Available Camps
