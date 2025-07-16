@@ -167,6 +167,80 @@ async function startServer() {
     }
   });
 
+  app.delete("/api/camps/:campId", async (req, res) => {
+    const { campId } = req.params;
+    try {
+      const result = await campsCollection.deleteOne({
+        _id: new ObjectId(campId),
+      });
+      if (result.deletedCount > 0) {
+        return res.send({ message: "Camp deleted successfully" });
+      } else {
+        return res.status(404).send({ message: "Camp not found" });
+      }
+    } catch (error) {
+      console.error("Delete camp error:", error);
+      res.status(500).send({ message: "Internal Server Error" });
+    }
+  });
+
+  app.patch("/api/camps/update-camp/:campId", async (req, res) => {
+    const { campId } = req.params;
+    const updateData = { ...req.body };
+
+    // Remove _id from update data if present
+    if (updateData._id) {
+      delete updateData._id;
+    }
+
+    try {
+      const result = await campsCollection.updateOne(
+        { _id: new ObjectId(campId) },
+        { $set: updateData }
+      );
+
+      if (result.modifiedCount > 0) {
+        res.send({
+          message: "Camp updated successfully",
+          modifiedCount: result.modifiedCount,
+        });
+      } else {
+        res.status(404).send({
+          message: "Camp not found or no changes made",
+          modifiedCount: result.modifiedCount,
+        });
+      }
+    } catch (error) {
+      console.error("Update camp error:", error);
+      res
+        .status(500)
+        .send({ message: "Internal Server Error", error: error.message });
+    }
+  });
+
+  //   app.patch("/api/camps/update-camp/:campId", async (req, res) => {
+  //     const { campId } = req.params;
+  //     const updateData = req.body;
+
+  //     try {
+  //       const result = await campsCollection.updateOne(
+  //         { _id: new ObjectId(campId) },
+  //         { $set: updateData }
+  //       );
+
+  //       if (result.modifiedCount > 0) {
+  //         return res.send({ message: "Camp updated successfully" });
+  //       } else {
+  //         return res
+  //           .status(404)
+  //           .send({ message: "Camp not found or no changes made" });
+  //       }
+  //     } catch (error) {
+  //       console.error("Update camp error:", error);
+  //       res.status(500).send({ message: "Internal Server Error" });
+  //     }
+  //   });
+
   //   // ✅ GET all users (example)
   //   app.get("/api/users", async (req, res) => {
   //     const users = await usersCollection.find().toArray();
