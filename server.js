@@ -151,6 +151,22 @@ async function startServer() {
     res.send(result);
   });
 
+  // Assuming you have `campsCollection` for MongoDB
+
+  app.get("/api/camps/organizer/:email", async (req, res) => {
+    const email = req.params.email;
+
+    try {
+      const result = await campsCollection
+        .find({ organizerEmail: email })
+        .toArray();
+      res.send(result);
+    } catch (err) {
+      console.error("❌ Failed to fetch organizer's camps:", err);
+      res.status(500).send({ message: "Server error while fetching camps." });
+    }
+  });
+
   //   // ✅ GET all users (example)
   //   app.get("/api/users", async (req, res) => {
   //     const users = await usersCollection.find().toArray();
