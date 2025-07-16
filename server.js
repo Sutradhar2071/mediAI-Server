@@ -115,6 +115,23 @@ async function startServer() {
     }
   });
 
+  // GET all registered camps for a specific participant
+  app.get("/api/participants/by-email/:email", async (req, res) => {
+    const email = req.params.email;
+
+    try {
+      const participantsCollection = db.collection("participants");
+      const result = await participantsCollection
+        .find({ participantEmail: email })
+        .toArray();
+
+      res.send(result);
+    } catch (error) {
+      console.error("❌ Failed to fetch participant's camps:", error);
+      res.status(500).send({ message: "Internal server error" });
+    }
+  });
+
   // ✅ PATCH: Increase participant count by 1
   app.patch("/api/camps/:id/increase-count", async (req, res) => {
     const campId = req.params.id;
