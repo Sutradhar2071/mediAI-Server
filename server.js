@@ -136,6 +136,21 @@ async function startServer() {
     }
   });
 
+  // PATCH: /api/users/:email
+  app.patch("/api/users/:email", async (req, res) => {
+    const email = req.params.email;
+    const updateDoc = {
+      $set: {
+        name: req.body.name,
+        photo: req.body.photo,
+        contact: req.body.contact,
+      },
+    };
+
+    const result = await usersCollection.updateOne({ email }, updateDoc);
+    res.send(result);
+  });
+
   //   // ✅ GET all users (example)
   //   app.get("/api/users", async (req, res) => {
   //     const users = await usersCollection.find().toArray();
