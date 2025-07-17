@@ -132,6 +132,98 @@ async function startServer() {
     }
   });
 
+  app.patch("/api/users/:email", async (req, res) => {
+    try {
+      const email = req.params.email;
+      let updatedData = req.body;
+
+      // ❌ Remove _id if exists in update payload
+      if (updatedData._id) {
+        delete updatedData._id;
+      }
+
+      console.log("UPDATE Request for:", email, updatedData); // Debug log
+
+      if (!updatedData || Object.keys(updatedData).length === 0) {
+        return res
+          .status(400)
+          .send({ message: "No data provided for update." });
+      }
+
+      const result = await usersCollection.updateOne(
+        { email },
+        { $set: updatedData }
+      );
+
+      if (result.matchedCount === 0) {
+        return res.status(404).send({ message: "User not found." });
+      }
+
+      if (result.modifiedCount === 0) {
+        return res.send({ message: "No changes made." });
+      }
+
+      res.send({ message: "User profile updated successfully." });
+    } catch (error) {
+      console.error("PATCH /api/users/:email error:", error);
+      res.status(500).send({ error: "Internal server error" });
+    }
+  });
+
+  //   app.patch("/api/users/:email", async (req, res) => {
+  //     const email = req.params.email;
+  //     const updatedInfo = req.body;
+
+  //     try {
+  //       const result = await usersCollection.updateOne(
+  //         { email: email },
+  //         { $set: updatedInfo }
+  //       );
+
+  //       if (result.modifiedCount > 0) {
+  //         res.send({ message: "User profile updated successfully" });
+  //       } else {
+  //         res.status(404).send({ message: "No changes made or user not found" });
+  //       }
+  //     } catch (error) {
+  //       console.error("Profile update failed:", error);
+  //       res.status(500).send({ message: "Internal Server Error" });
+  //     }
+  //   });
+
+  // ✅ GET: Participants by email
+  app.get("/api/participants/by-email/:email", async (req, res) => {
+    const email = req.params.email;
+
+    try {
+      const participantsCollection = db.collection("participants");
+      const result = await participantsCollection
+        .find({ participantEmail: email })
+        .toArray();
+      res.send(result);
+    } catch (error) {
+      console.error("Failed to fetch participant data:", error);
+      res.status(500).send({ message: "Internal Server Error" });
+    }
+  });
+
+  app.get("/api/users/:email", async (req, res) => {
+    const email = req.params.email;
+
+    try {
+      const user = await usersCollection.findOne({ email });
+
+      if (!user) {
+        return res.status(404).send({ message: "User not found" });
+      }
+
+      res.send(user);
+    } catch (error) {
+      console.error("Failed to fetch user:", error);
+      res.status(500).send({ message: "Internal Server Error" });
+    }
+  });
+
   // ✅ PATCH: Increase participant count by 1
   app.patch("/api/camps/:id/increase-count", async (req, res) => {
     const campId = req.params.id;
@@ -154,19 +246,19 @@ async function startServer() {
   });
 
   // PATCH: /api/users/:email
-  app.patch("/api/users/:email", async (req, res) => {
-    const email = req.params.email;
-    const updateDoc = {
-      $set: {
-        name: req.body.name,
-        photo: req.body.photo,
-        contact: req.body.contact,
-      },
-    };
+  //   app.patch("/api/users/:email", async (req, res) => {
+  //     const email = req.params.email;
+  //     const updateDoc = {
+  //       $set: {
+  //         name: req.body.name,
+  //         photo: req.body.photo,
+  //         contact: req.body.contact,
+  //       },
+  //     };
 
-    const result = await usersCollection.updateOne({ email }, updateDoc);
-    res.send(result);
-  });
+  //     const result = await usersCollection.updateOne({ email }, updateDoc);
+  //     res.send(result);
+  //   });
 
   // Assuming you have `campsCollection` for MongoDB
 
