@@ -4,7 +4,6 @@ const cors = require("cors");
 require("dotenv").config();
 
 const { connectDB, client } = require("./db");
-
 const { ObjectId } = require("mongodb");
 
 const app = express();
@@ -24,17 +23,16 @@ async function startServer() {
 
   // Collections
   const usersCollection = db.collection("users");
-  const campsCollection = db.collection("camps"); // ✅ new collection
-
-  // ১. Feedback Collection
+  const campsCollection = db.collection("camps");
   const feedbackCollection = db.collection("feedbacks");
+  const participantsCollection = db.collection("participants");
 
   // GET top 6 popular camps by participantCount
   app.get("/api/camps/popular", async (req, res) => {
     try {
       const popularCamps = await campsCollection
         .find()
-        .sort({ participantCount: -1 }) // descending order by participantCount
+        .sort({ participantCount: -1 })
         .limit(6)
         .toArray();
       res.send(popularCamps);
@@ -49,7 +47,6 @@ async function startServer() {
     const feedback = req.body;
     console.log("📥 Incoming feedback:", feedback);
 
-    // Validate required fields
     if (!feedback.campId || !feedback.participantId || !feedback.rating) {
       return res.status(400).send({ message: "Missing required fields" });
     }
@@ -76,13 +73,12 @@ async function startServer() {
     }
   });
 
-  // ✅ POST: Register Participant
+  // POST: Register Participant
   app.post("/api/participants", async (req, res) => {
     try {
       const participant = req.body;
 
-      // Validate essential fields
-      const required = [
+      const requiredFields = [
         "campId",
         "campName",
         "campFees",
@@ -96,13 +92,11 @@ async function startServer() {
         "emergencyContact",
       ];
 
-      const isValid = required.every((field) => participant[field]);
+      const isValid = requiredFields.every((field) => participant[field]);
       if (!isValid) {
         return res.status(400).send({ error: "All fields are required." });
       }
 
-      // Insert participant to DB
-      const participantsCollection = db.collection("participants");
       const result = await participantsCollection.insertOne({
         ...participant,
         joinDate: new Date(),
@@ -115,34 +109,31 @@ async function startServer() {
     }
   });
 
-  // GET all registered camps for a specific participant
+  // GET all registered camps for a specific participant by email
   app.get("/api/participants/by-email/:email", async (req, res) => {
     const email = req.params.email;
 
     try {
-      const participantsCollection = db.collection("participants");
       const result = await participantsCollection
         .find({ participantEmail: email })
         .toArray();
 
       res.send(result);
     } catch (error) {
-      console.error("❌ Failed to fetch participant's camps:", error);
+      console.error("Failed to fetch participant's camps:", error);
       res.status(500).send({ message: "Internal server error" });
     }
   });
 
+  // PATCH: Update user profile by email
   app.patch("/api/users/:email", async (req, res) => {
     try {
       const email = req.params.email;
       let updatedData = req.body;
 
-      // ❌ Remove _id if exists in update payload
       if (updatedData._id) {
         delete updatedData._id;
       }
-
-      console.log("UPDATE Request for:", email, updatedData); // Debug log
 
       if (!updatedData || Object.keys(updatedData).length === 0) {
         return res
@@ -170,33 +161,11 @@ async function startServer() {
     }
   });
 
-  //   app.patch("/api/users/:email", async (req, res) => {
-  //     const email = req.params.email;
-  //     const updatedInfo = req.body;
-
-  //     try {
-  //       const result = await usersCollection.updateOne(
-  //         { email: email },
-  //         { $set: updatedInfo }
-  //       );
-
-  //       if (result.modifiedCount > 0) {
-  //         res.send({ message: "User profile updated successfully" });
-  //       } else {
-  //         res.status(404).send({ message: "No changes made or user not found" });
-  //       }
-  //     } catch (error) {
-  //       console.error("Profile update failed:", error);
-  //       res.status(500).send({ message: "Internal Server Error" });
-  //     }
-  //   });
-
-  // ✅ GET: Participants by email
+  // GET: Participants by email (again, optional duplicate)
   app.get("/api/participants/by-email/:email", async (req, res) => {
     const email = req.params.email;
 
     try {
-      const participantsCollection = db.collection("participants");
       const result = await participantsCollection
         .find({ participantEmail: email })
         .toArray();
@@ -207,6 +176,132 @@ async function startServer() {
     }
   });
 
+  app.get("/participants/by-email/:email", async (req, res) => {
+    const email = req.params.email;
+    try {
+      const participant = await participantsCollection.findOne({ email });
+      if (participant) {
+        res.send(participant);
+      } else {
+        res.status(404).send({ message: "Participant not found" });
+      }
+    } catch (error) {
+      res.status(500).send({ message: "Server error", error });
+    }
+  });
+
+  // server.js এ এই রুটটি যোগ করুন
+  app.get("/api/participants", async (req, res) => {
+    try {
+      const { email } = req.query;
+
+      if (!email) {
+        return res.status(400).json({ error: "Email parameter is required" });
+      }
+
+      const result = await participantsCollection
+        .find({ participantEmail: email })
+        .toArray();
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching participants:", error);
+      res.status(500).json({ error: "Internal server error" });
+    }
+  });
+
+  // // Get participants by email
+  // app.get("/api/participants/by-email/:email", async (req, res) => {
+  //   try {
+  //     const email = req.params.email;
+  //     const result = await participantsCollection
+  //       .find({ participantEmail: email })
+  //       .toArray();
+  //     res.json(result);
+  //   } catch (error) {
+  //     console.error("Error:", error);
+  //     res.status(500).json({ error: "Internal server error" });
+  //   }
+  // });
+
+  // app.get("/api/participants/organizer/:email", async (req, res) => {
+  //   try {
+  //     const email = req.params.email;
+  //     console.log(`Fetching participants for organizer: ${email}`); // Debug log
+
+  //     const result = await participantsCollection
+  //       .find({ organizerEmail: email })
+  //       .toArray();
+
+  //     console.log(`Found ${result.length} participants`); // Debug log
+
+  //     if (!result || result.length === 0) {
+  //       return res.status(404).json({
+  //         message: "No participants found for this organizer",
+  //         details: `Organizer email: ${email}`,
+  //       });
+  //     }
+
+  //     res.json(result);
+  //   } catch (error) {
+  //     console.error("Error fetching organizer participants:", error);
+  //     res.status(500).json({
+  //       error: "Internal server error",
+  //       details: error.message,
+  //     });
+  //   }
+  // });
+
+  // app.get("/api/participants/organizer/:email", async (req, res) => {
+  //   try {
+  //     const email = req.params.email;
+  //     const result = await participantsCollection
+  //       .find({ organizerEmail: email })
+  //       .toArray();
+  //     res.json(result); // Always return an array
+  //   } catch (error) {
+  //     console.error("Error:", error);
+  //     res.status(500).json([]); // Return empty array on error
+  //   }
+  // });
+
+  // ✅ Get participants by organizer email
+  app.get("/api/participants/organizer/:email", async (req, res) => {
+    try {
+      const email = req.params.email;
+
+      const result = await participantsCollection
+        .find({ organizerEmail: email })
+        .toArray();
+
+      res.json(result); // Always return array (even if empty)
+    } catch (error) {
+      console.error("Error fetching organizer participants:", error);
+      res.status(500).json({
+        error: "Internal server error",
+        details: error.message,
+      });
+    }
+  });
+
+  app.delete("/api/participants/:id", async (req, res) => {
+    const id = req.params.id;
+    try {
+      const result = await participantsCollection.deleteOne({
+        _id: new ObjectId(id),
+      });
+      if (result.deletedCount === 1) {
+        res.send({ success: true });
+      } else {
+        res.status(404).send({ message: "Participant not found" });
+      }
+    } catch (error) {
+      console.error("Error deleting participant:", error);
+      res.status(500).send({ message: "Internal Server Error" });
+    }
+  });
+
+  // GET user by email
   app.get("/api/users/:email", async (req, res) => {
     const email = req.params.email;
 
@@ -224,7 +319,7 @@ async function startServer() {
     }
   });
 
-  // ✅ PATCH: Increase participant count by 1
+  // PATCH: Increase participant count by 1 for camp
   app.patch("/api/camps/:id/increase-count", async (req, res) => {
     const campId = req.params.id;
 
@@ -245,23 +340,7 @@ async function startServer() {
     }
   });
 
-  // PATCH: /api/users/:email
-  //   app.patch("/api/users/:email", async (req, res) => {
-  //     const email = req.params.email;
-  //     const updateDoc = {
-  //       $set: {
-  //         name: req.body.name,
-  //         photo: req.body.photo,
-  //         contact: req.body.contact,
-  //       },
-  //     };
-
-  //     const result = await usersCollection.updateOne({ email }, updateDoc);
-  //     res.send(result);
-  //   });
-
-  // Assuming you have `campsCollection` for MongoDB
-
+  // GET camps organized by a specific organizer
   app.get("/api/camps/organizer/:email", async (req, res) => {
     const email = req.params.email;
 
@@ -270,18 +349,20 @@ async function startServer() {
         .find({ organizerEmail: email })
         .toArray();
       res.send(result);
-    } catch (err) {
-      console.error("❌ Failed to fetch organizer's camps:", err);
+    } catch (error) {
+      console.error("Failed to fetch organizer's camps:", error);
       res.status(500).send({ message: "Server error while fetching camps." });
     }
   });
 
+  // DELETE a camp by campId
   app.delete("/api/camps/:campId", async (req, res) => {
     const { campId } = req.params;
     try {
       const result = await campsCollection.deleteOne({
         _id: new ObjectId(campId),
       });
+
       if (result.deletedCount > 0) {
         return res.send({ message: "Camp deleted successfully" });
       } else {
@@ -293,11 +374,11 @@ async function startServer() {
     }
   });
 
+  // PATCH: Update camp by campId
   app.patch("/api/camps/update-camp/:campId", async (req, res) => {
     const { campId } = req.params;
     const updateData = { ...req.body };
 
-    // Remove _id from update data if present
     if (updateData._id) {
       delete updateData._id;
     }
@@ -327,36 +408,7 @@ async function startServer() {
     }
   });
 
-  //   app.patch("/api/camps/update-camp/:campId", async (req, res) => {
-  //     const { campId } = req.params;
-  //     const updateData = req.body;
-
-  //     try {
-  //       const result = await campsCollection.updateOne(
-  //         { _id: new ObjectId(campId) },
-  //         { $set: updateData }
-  //       );
-
-  //       if (result.modifiedCount > 0) {
-  //         return res.send({ message: "Camp updated successfully" });
-  //       } else {
-  //         return res
-  //           .status(404)
-  //           .send({ message: "Camp not found or no changes made" });
-  //       }
-  //     } catch (error) {
-  //       console.error("Update camp error:", error);
-  //       res.status(500).send({ message: "Internal Server Error" });
-  //     }
-  //   });
-
-  //   // ✅ GET all users (example)
-  //   app.get("/api/users", async (req, res) => {
-  //     const users = await usersCollection.find().toArray();
-  //     res.send(users);
-  //   });
-
-  // ✅ GET: All Users
+  // GET all users
   app.get("/api/users", async (req, res) => {
     try {
       const users = await usersCollection.find().toArray();
@@ -368,6 +420,7 @@ async function startServer() {
     }
   });
 
+  // POST create user
   app.post("/api/users", async (req, res) => {
     const user = req.body;
 
@@ -377,14 +430,14 @@ async function startServer() {
     }
 
     if (!user.role) {
-      user.role = "participant"; // default role
+      user.role = "participant";
     }
 
     const result = await usersCollection.insertOne(user);
     res.send(result);
   });
 
-  // ✅ GET user role by email
+  // GET user role by email
   app.get("/api/users/role/:email", async (req, res) => {
     const email = req.params.email;
 
@@ -395,14 +448,14 @@ async function startServer() {
         return res.status(404).send({ role: null, message: "User not found" });
       }
 
-      res.send({ role: user.role || "participant" }); // Default fallback if role is missing
+      res.send({ role: user.role || "participant" });
     } catch (error) {
       console.error("Error fetching user role:", error);
       res.status(500).send({ role: null, message: "Server error" });
     }
   });
 
-  // PATCH: Update user role
+  // PATCH update user role
   app.patch("/api/users/role/:email", async (req, res) => {
     const email = req.params.email;
     const { role } = req.body;
@@ -424,7 +477,7 @@ async function startServer() {
     }
   });
 
-  // ✅ GET: All Available Camps
+  // GET all available camps
   app.get("/api/camps", async (req, res) => {
     try {
       const camps = await campsCollection.find().toArray();
@@ -436,7 +489,7 @@ async function startServer() {
     }
   });
 
-  // GET Single Camp by ID
+  // GET single camp by ID
   app.get("/api/camps/:id", async (req, res) => {
     const id = req.params.id;
     try {
@@ -451,17 +504,11 @@ async function startServer() {
     }
   });
 
-  // ... rest of your existing routes & listen
-  app.listen(port, () => {
-    console.log(`🚀 Server listening on port ${port}`);
-  });
-
-  // ✅ POST: Add a New Camp
+  // POST add new camp
   app.post("/api/camps", async (req, res) => {
     try {
       const camp = req.body;
 
-      // Validate required fields
       const requiredFields = [
         "campName",
         "image",
@@ -478,7 +525,6 @@ async function startServer() {
         return res.status(400).send({ error: "All fields are required." });
       }
 
-      // Initialize participant count to 0
       camp.participantCount = 0;
 
       const result = await campsCollection.insertOne(camp);
@@ -490,7 +536,7 @@ async function startServer() {
     }
   });
 
-  // 🚀 Start Server
+  // Start server
   app.listen(port, () => {
     console.log(`🚀 Server listening on port ${port}`);
   });
@@ -498,7 +544,7 @@ async function startServer() {
 
 startServer();
 
-// Close DB on CTRL+C
+// Gracefully close DB connection on exit
 process.on("SIGINT", async () => {
   await client.close();
   console.log("🛑 MongoDB connection closed");
