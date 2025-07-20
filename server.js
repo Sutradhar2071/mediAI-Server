@@ -361,28 +361,63 @@ async function startServer() {
 
   // server.js এর ভিতরে startServer() function এর মধ্যে
 
+  // app.put("/api/participant/camp/:id/pay", async (req, res) => {
+  //   const id = req.params.id;
+  //   const { transactionId } = req.body;
+
+  //   if (!transactionId) {
+  //     return res.status(400).send({ message: "Transaction ID is required" });
+  //   }
+
+  //   try {
+  //     const result = await participantsCollection.updateOne(
+  //       { _id: new ObjectId(id) },
+  //       { $set: { transactionId, paymentStatus: "paid" } } // আপনি চাইলে paymentStatus ফিল্ডও দিতে পারেন
+  //     );
+
+  //     if (result.matchedCount === 0) {
+  //       return res.status(404).send({ message: "Participant not found" });
+  //     }
+
+  //     res.send({ message: "Payment status updated successfully" });
+  //   } catch (error) {
+  //     console.error("Error updating payment status:", error);
+  //     res.status(500).send({ message: "Internal server error" });
+  //   }
+  // });
+
   app.put("/api/participant/camp/:id/pay", async (req, res) => {
-    const id = req.params.id;
-    const { transactionId } = req.body;
+  const id = req.params.id;
+  const { transactionId } = req.body;
 
-    if (!transactionId) {
-      return res.status(400).send({ message: "Transaction ID is required" });
-    }
-
-    try {
-      const result = await participantsCollection.updateOne(
-        { _id: new ObjectId(id) },
-        { $set: { transactionId, paymentStatus: "paid" } } // আপনি চাইলে paymentStatus ফিল্ডও দিতে পারেন
-      );
-
-      if (result.matchedCount === 0) {
-        return res.status(404).send({ message: "Participant not found" });
+  try {
+    const result = await participantsCollection.updateOne(
+      { _id: new ObjectId(id) },
+      {
+        $set: {
+          isPaid: true,
+          paymentConfirmed: true,
+          transactionId,
+        },
       }
+    );
+    res.send({ success: result.modifiedCount > 0 });
+  } catch (err) {
+    console.error(err);
+    res.status(500).send({ message: "Payment update failed" });
+  }
+});
 
-      res.send({ message: "Payment status updated successfully" });
-    } catch (error) {
-      console.error("Error updating payment status:", error);
-      res.status(500).send({ message: "Internal server error" });
+
+  app.post("/api/payments", async (req, res) => {
+    const payment = req.body;
+    payment.paymentDate = new Date();
+    try {
+      const result = await db.collection("payments").insertOne(payment);
+      res.status(201).send(result);
+    } catch (err) {
+      console.error("Payment save failed", err);
+      res.status(500).send({ message: "Failed to save payment" });
     }
   });
 
