@@ -28,6 +28,7 @@ async function startServer() {
   const campsCollection = db.collection("camps");
   const feedbackCollection = db.collection("feedbacks");
   const participantsCollection = db.collection("participants");
+  const paymentsCollection = db.collection("payments");
 
   // GET top 6 popular camps by participantCount
   app.get("/api/camps/popular", async (req, res) => {
@@ -212,61 +213,6 @@ async function startServer() {
     }
   });
 
-  // // Get participants by email
-  // app.get("/api/participants/by-email/:email", async (req, res) => {
-  //   try {
-  //     const email = req.params.email;
-  //     const result = await participantsCollection
-  //       .find({ participantEmail: email })
-  //       .toArray();
-  //     res.json(result);
-  //   } catch (error) {
-  //     console.error("Error:", error);
-  //     res.status(500).json({ error: "Internal server error" });
-  //   }
-  // });
-
-  // app.get("/api/participants/organizer/:email", async (req, res) => {
-  //   try {
-  //     const email = req.params.email;
-  //     console.log(`Fetching participants for organizer: ${email}`); // Debug log
-
-  //     const result = await participantsCollection
-  //       .find({ organizerEmail: email })
-  //       .toArray();
-
-  //     console.log(`Found ${result.length} participants`); // Debug log
-
-  //     if (!result || result.length === 0) {
-  //       return res.status(404).json({
-  //         message: "No participants found for this organizer",
-  //         details: `Organizer email: ${email}`,
-  //       });
-  //     }
-
-  //     res.json(result);
-  //   } catch (error) {
-  //     console.error("Error fetching organizer participants:", error);
-  //     res.status(500).json({
-  //       error: "Internal server error",
-  //       details: error.message,
-  //     });
-  //   }
-  // });
-
-  // app.get("/api/participants/organizer/:email", async (req, res) => {
-  //   try {
-  //     const email = req.params.email;
-  //     const result = await participantsCollection
-  //       .find({ organizerEmail: email })
-  //       .toArray();
-  //     res.json(result); // Always return an array
-  //   } catch (error) {
-  //     console.error("Error:", error);
-  //     res.status(500).json([]); // Return empty array on error
-  //   }
-  // });
-
   // ✅ Get participants by organizer email
   app.get("/api/participants/organizer/:email", async (req, res) => {
     try {
@@ -343,7 +289,7 @@ async function startServer() {
       return res.status(400).send({ error: "Invalid price" });
     }
 
-    const amount = parseInt(price * 100); // Stripe uses cents
+    const amount = parseInt(price * 100);
 
     try {
       const paymentIntent = await stripe.paymentIntents.create({
@@ -359,61 +305,61 @@ async function startServer() {
     }
   });
 
-  // server.js এর ভিতরে startServer() function এর মধ্যে
-
-  // app.put("/api/participant/camp/:id/pay", async (req, res) => {
-  //   const id = req.params.id;
-  //   const { transactionId } = req.body;
-
-  //   if (!transactionId) {
-  //     return res.status(400).send({ message: "Transaction ID is required" });
-  //   }
-
-  //   try {
-  //     const result = await participantsCollection.updateOne(
-  //       { _id: new ObjectId(id) },
-  //       { $set: { transactionId, paymentStatus: "paid" } } // আপনি চাইলে paymentStatus ফিল্ডও দিতে পারেন
-  //     );
-
-  //     if (result.matchedCount === 0) {
-  //       return res.status(404).send({ message: "Participant not found" });
-  //     }
-
-  //     res.send({ message: "Payment status updated successfully" });
-  //   } catch (error) {
-  //     console.error("Error updating payment status:", error);
-  //     res.status(500).send({ message: "Internal server error" });
-  //   }
-  // });
-
   app.put("/api/participant/camp/:id/pay", async (req, res) => {
-  const id = req.params.id;
-  const { transactionId } = req.body;
+    const id = req.params.id;
+    const { transactionId } = req.body;
 
-  try {
-    const result = await participantsCollection.updateOne(
-      { _id: new ObjectId(id) },
-      {
-        $set: {
-          isPaid: true,
-          paymentConfirmed: true,
-          transactionId,
-        },
-      }
-    );
-    res.send({ success: result.modifiedCount > 0 });
-  } catch (err) {
-    console.error(err);
-    res.status(500).send({ message: "Payment update failed" });
-  }
-});
-
+    try {
+      const result = await participantsCollection.updateOne(
+        { _id: new ObjectId(id) },
+        {
+          $set: {
+            isPaid: true,
+            paymentConfirmed: true,
+            transactionId,
+          },
+        }
+      );
+      res.send({ success: result.modifiedCount > 0 });
+    } catch (err) {
+      console.error(err);
+      res.status(500).send({ message: "Payment update failed" });
+    }
+  });
 
   app.post("/api/payments", async (req, res) => {
     const payment = req.body;
     payment.paymentDate = new Date();
     try {
-      const result = await db.collection("payments").insertOne(payment);
+      const result = await paymentsCollection.insertOne(payment);
+      res.status(201).send(result);
+    } catch (err) {
+      console.error("Payment save failed", err);
+      res.status(500).send({ message: "Failed to save payment" });
+    }
+  });
+
+  app.get("/api/payments", async (req, res) => {
+    const email = req.query.email;
+    if (!email) return res.status(400).json({ message: "Email is required" });
+    try {
+      const payments = await paymentsCollection
+        .find({ email: email })
+        .sort({ date: -1 })
+        .toArray();
+      res.json(payments);
+    } catch {
+      res.status(500).json({ message: "Failed to fetch payments" });
+    }
+  });
+
+  // POST payment record (used in CheckOutForm)
+  app.post("/api/payments", async (req, res) => {
+    const payment = req.body;
+    payment.paymentDate = new Date();
+
+    try {
+      const result = await paymentsCollection.insertOne(payment);
       res.status(201).send(result);
     } catch (err) {
       console.error("Payment save failed", err);
