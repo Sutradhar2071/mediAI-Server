@@ -9,6 +9,8 @@ const { ObjectId } = require("mongodb");
 const app = express();
 const port = process.env.PORT || 5000;
 
+const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+
 // Middleware
 app.use(cors());
 app.use(express.json());
@@ -298,6 +300,89 @@ async function startServer() {
     } catch (error) {
       console.error("Error deleting participant:", error);
       res.status(500).send({ message: "Internal Server Error" });
+    }
+  });
+
+  // Get single participant registration by ID
+  app.get("/api/participants/:id", async (req, res) => {
+    try {
+      const id = req.params.id;
+
+      const result = await client
+        .db("mcms")
+        .collection("participants")
+        .findOne({ _id: new ObjectId(id) });
+
+      if (!result) {
+        return res.status(404).send({ message: "Participant not found" });
+      }
+
+      res.send(result);
+    } catch (error) {
+      res.status(500).send({ message: "Failed to fetch participant", error });
+    }
+  });
+
+  app.get("/api/participant/camp/:id", async (req, res) => {
+    const id = req.params.id;
+    try {
+      const camp = await participantsCollection.findOne({
+        _id: new ObjectId(id),
+      });
+      if (!camp) return res.status(404).send({ message: "Not found" });
+      res.send(camp);
+    } catch (err) {
+      console.error(err);
+      res.status(500).send({ message: "Server error" });
+    }
+  });
+
+  app.post("/api/create-payment-intent", async (req, res) => {
+    const { price } = req.body;
+    if (!price || price <= 0) {
+      return res.status(400).send({ error: "Invalid price" });
+    }
+
+    const amount = parseInt(price * 100); // Stripe uses cents
+
+    try {
+      const paymentIntent = await stripe.paymentIntents.create({
+        amount: amount,
+        currency: "usd",
+        payment_method_types: ["card"],
+      });
+
+      res.send({ clientSecret: paymentIntent.client_secret });
+    } catch (error) {
+      console.error("Stripe error:", error);
+      res.status(500).send({ error: error.message });
+    }
+  });
+
+  // server.js এর ভিতরে startServer() function এর মধ্যে
+
+  app.put("/api/participant/camp/:id/pay", async (req, res) => {
+    const id = req.params.id;
+    const { transactionId } = req.body;
+
+    if (!transactionId) {
+      return res.status(400).send({ message: "Transaction ID is required" });
+    }
+
+    try {
+      const result = await participantsCollection.updateOne(
+        { _id: new ObjectId(id) },
+        { $set: { transactionId, paymentStatus: "paid" } } // আপনি চাইলে paymentStatus ফিল্ডও দিতে পারেন
+      );
+
+      if (result.matchedCount === 0) {
+        return res.status(404).send({ message: "Participant not found" });
+      }
+
+      res.send({ message: "Payment status updated successfully" });
+    } catch (error) {
+      console.error("Error updating payment status:", error);
+      res.status(500).send({ message: "Internal server error" });
     }
   });
 
