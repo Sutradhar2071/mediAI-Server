@@ -193,18 +193,37 @@ async function startServer() {
     }
   });
 
-  // server.js এ এই রুটটি যোগ করুন
+  // // server.js এ এই রুটটি যোগ করুন
+  // app.get("/api/participants", async (req, res) => {
+  //   try {
+  //     const { email } = req.query;
+
+  //     if (!email) {
+  //       return res.status(400).json({ error: "Email parameter is required" });
+  //     }
+
+  //     const result = await participantsCollection
+  //       .find({ participantEmail: email })
+  //       .toArray();
+
+  //     res.json(result);
+  //   } catch (error) {
+  //     console.error("Error fetching participants:", error);
+  //     res.status(500).json({ error: "Internal server error" });
+  //   }
+  // });
+
   app.get("/api/participants", async (req, res) => {
     try {
       const { email } = req.query;
 
-      if (!email) {
-        return res.status(400).json({ error: "Email parameter is required" });
+      let query = {};
+      if (email) {
+        query.participantEmail = email;
       }
+      // যদি email না আসে, তাহলে query খালি থাকবে, অর্থাৎ সব ডকুমেন্ট আসবে
 
-      const result = await participantsCollection
-        .find({ participantEmail: email })
-        .toArray();
+      const result = await participantsCollection.find(query).toArray();
 
       res.json(result);
     } catch (error) {
