@@ -11,9 +11,39 @@ const port = process.env.PORT || 5000;
 
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
+const admin = require("firebase-admin");
+
+const serviceAccount = require("./firebase-adminsdk.json");
+
+admin.initializeApp({
+  credential: admin.credential.cert(serviceAccount)
+});
+
+
 // Middleware
 app.use(cors());
 app.use(express.json());
+
+// custom middlewares
+const verifyFBToken = async (req, res, next) => {
+  const authHeader = req.headers.authorization;
+  if (!authHeader) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+  const token = authHeader.split(" ")[1];
+  if (!token) {
+    return res.status(401).send({ message: "unauthorized access" });
+  }
+
+  // verify the token
+  try {
+    const decoded = await admin.auth().verifyIdToken(token);
+    req.decoded = decoded;
+    next();
+  } catch (error) {
+    return res.status(403).send({ message: "forbidden access" });
+  }
+};
 
 // Test Route
 app.get("/", (req, res) => {
@@ -184,7 +214,7 @@ async function startServer() {
   });
 
   // GET all registered camps for a specific participant by email
-  app.get("/api/participants/by-email/:email", async (req, res) => {
+  app.get("/api/participants/by-email/:email", verifyFBToken, async (req, res) => {
     const email = req.params.email;
 
     try {
@@ -236,7 +266,7 @@ async function startServer() {
   });
 
   // GET: Participants by email (again, optional duplicate)
-  app.get("/api/participants/by-email/:email", async (req, res) => {
+  app.get("/api/participants/by-email/:email", verifyFBToken, async (req, res) => {
     const email = req.params.email;
 
     try {
@@ -429,7 +459,7 @@ async function startServer() {
     }
   });
 
-  app.get("/api/payments", async (req, res) => {
+  app.get("/api/payments", verifyFBToken, async (req, res) => {
     const email = req.query.email;
     if (!email) return res.status(400).json({ message: "Email is required" });
     try {
@@ -497,7 +527,7 @@ async function startServer() {
   });
 
   // GET camps organized by a specific organizer
-  app.get("/api/camps/organizer/:email", async (req, res) => {
+  app.get("/api/camps/organizer/:email", verifyFBToken, async (req, res) => {
     const email = req.params.email;
 
     try {
@@ -565,7 +595,7 @@ async function startServer() {
   });
 
   // GET all users
-  app.get("/api/users", async (req, res) => {
+  app.get("/api/users", verifyFBToken, async (req, res) => {
     try {
       const users = await usersCollection.find().toArray();
       res.send(users);
