@@ -64,55 +64,76 @@ async function startServer() {
     }
   });
 
-app.post("/api/feedback", async (req, res) => {
-  const feedbackCollection = db.collection("feedbacks"); // db থেকে collection নেওয়া
+  app.post("/api/feedback", async (req, res) => {
+    const feedbackCollection = db.collection("feedbacks"); // db থেকে collection নেওয়া
 
-  const { participantEmail, campId, rating, comment, date } = req.body;
+    const { participantEmail, campId, rating, comment, date } = req.body;
 
-  console.log("Received feedback:", req.body);
+    console.log("Received feedback:", req.body);
 
-  // Basic validation
-  if (
-    !participantEmail ||
-    !campId ||
-    !rating ||
-    typeof rating !== "number" ||
-    !comment
-  ) {
-    return res.status(400).json({ error: "Invalid feedback data" });
-  }
+    // Basic validation
+    if (
+      !participantEmail ||
+      !campId ||
+      !rating ||
+      typeof rating !== "number" ||
+      !comment
+    ) {
+      return res.status(400).json({ error: "Invalid feedback data" });
+    }
 
-  const feedbackDoc = {
-    participantEmail,
-    campId,
-    rating,
-    comment,
-    date: date ? new Date(date) : new Date(),
-  };
+    const feedbackDoc = {
+      participantEmail,
+      campId,
+      rating,
+      comment,
+      date: date ? new Date(date) : new Date(),
+    };
 
-  try {
-    const result = await feedbackCollection.insertOne(feedbackDoc);
-    console.log("Feedback inserted:", result.insertedId);
-    res.status(201).json({ success: true, insertedId: result.insertedId });
-  } catch (error) {
-    console.error("Insert feedback error:", error);
-    res.status(500).json({ error: "Failed to submit feedback" });
-  }
-});
+    try {
+      const result = await feedbackCollection.insertOne(feedbackDoc);
+      console.log("Feedback inserted:", result.insertedId);
+      res.status(201).json({ success: true, insertedId: result.insertedId });
+    } catch (error) {
+      console.error("Insert feedback error:", error);
+      res.status(500).json({ error: "Failed to submit feedback" });
+    }
+  });
 
+  app.get("/api/feedbacks", async (req, res) => {
+    try {
+      const feedbackCollection = db.collection("feedbacks");
+      const feedbacks = await feedbackCollection.find().toArray();
+      res.status(200).json(feedbacks);
+    } catch (error) {
+      console.error("Failed to fetch feedbacks:", error);
+      res.status(500).json({ error: "Failed to fetch feedbacks" });
+    }
+  });
 
-app.get("/api/feedbacks", async (req, res) => {
-  try {
-    const feedbackCollection = db.collection("feedbacks");
-    const feedbacks = await feedbackCollection.find().toArray();
-    res.status(200).json(feedbacks);
-  } catch (error) {
-    console.error("Failed to fetch feedbacks:", error);
-    res.status(500).json({ error: "Failed to fetch feedbacks" });
-  }
-});
+  // Example Express Route (Node.js)
 
+  app.get("/api/dashboard/overview", async (req, res) => {
+    try {
+      const totalCamps = await campsCollection.estimatedDocumentCount();
+      const totalDoctors = await usersCollection.countDocuments({
+        role: "doctor",
+      });
+      const totalParticipants =
+        await participantsCollection.estimatedDocumentCount();
+      const totalUsers = await usersCollection.estimatedDocumentCount();
 
+      res.json({
+        totalCamps,
+        totalDoctors,
+        totalParticipants,
+        totalUsers,
+      });
+    } catch (err) {
+      console.error("Failed to fetch dashboard stats", err);
+      res.status(500).json({ message: "Internal server error" });
+    }
+  });
 
   // GET feedbacks by campId
   app.get("/api/camps/:id/feedbacks", async (req, res) => {
