@@ -11,13 +11,14 @@ const port = process.env.PORT || 5000;
 
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 
-const admin = require("firebase-admin");
+import admin from "firebase-admin";
 
-const serviceAccount = require("./firebase-adminsdk.json");
+const serviceAccount = JSON.parse(process.env.FIREBASE_CONFIG);
 
 admin.initializeApp({
-  credential: admin.credential.cert(serviceAccount)
+  credential: admin.credential.cert(serviceAccount),
 });
+
 
 
 // Middleware
@@ -732,7 +733,7 @@ startServer();
 
 // Gracefully close DB connection on exit
 process.on("SIGINT", async () => {
-  await client.close();
+  // await client.close();
   console.log("🛑 MongoDB connection closed");
   process.exit(0);
 });
